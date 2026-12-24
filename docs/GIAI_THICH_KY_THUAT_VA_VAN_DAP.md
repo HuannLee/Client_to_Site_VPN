@@ -108,3 +108,31 @@ Tài liệu này giúp bạn nắm vững toàn bộ bản chất **An toàn h�
     - *Đáp*: Mỗi gói tin trong đường hầm đều gắn một **Packet ID** (số thứ tự tăng dần kết hợp Session ID). Bên nhận duy trì một **Sliding Window (cửa sổ trượt)**; nếu kẻ tấn công bắt lại gói tin cũ và gửi lại, Packet ID sẽ nằm ngoài cửa sổ hoặc bị trùng lặp -> Gói tin bị hủy ngay.
 15. **Hỏi: So sánh ngắn gọn OpenVPN với WireGuard và IPsec?**
     - *Đáp*: **IPsec** chuẩn viễn thông, tích hợp sẵn trong OS/Router phần cứng nhưng cấu hình phức tạp và hay vướng NAT; **WireGuard** code rất gọn (~4000 dòng), hiệu năng cao nhất nhưng quản lý IP tĩnh và thiếu cơ chế cấp phát động/CRL linh hoạt như PKI; **OpenVPN** cân bằng tốt nhất cho Client-to-Site doanh nghiệp vì chạy linh hoạt qua UDP/TCP (vượt NAT/Firewall tốt) và hỗ trợ PKI/X.509/CRL rất mạnh.
+
+---
+
+## PHẦN 5: KIẾN TRÚC DOANH NGHIỆP VỪA (MANAGEMENT PLANE VS. DATA PLANE)
+
+### 5.1. Tách biệt Management Plane (`:8443`) và Data Plane (`10.10.20.10:8080`)
+- **Management Plane (`https://192.168.56.101:8443`)**: Cổng **VPN Admin Portal** dành riêng cho IT Security Admin quản lý hạ tầng PKI (cấp/thu hồi chứng chỉ), giám sát phiên kết nối, xem bộ đếm Firewall `VPN_SITE_FW` và nhật ký OpenVPN. Giao tiếp được bọc **HTTPS (TLS 1.2+)** bằng chứng chỉ ký bởi chính **TechCorp Root CA**.
+- **Data Plane (`http://10.10.20.10:8080`)**: Cổng **TechCorp Intranet** chứa tài liệu mật, danh bạ, phiếu sự cố IT và Access Audit Log, nằm hoàn toàn trong vùng mạng cô lập `site-lan`. Người dùng bắt buộc phải đi qua đường hầm VPN đã giải mã (`tun0`) mới truy cập được.
+
+### 5.2. Giải quyết lỗ hổng "Active Session" khi thu hồi chứng chỉ (CRL + Management Socket `kill`)
+- **Vấn đề thực tế**: File CRL (`crl.pem`) chỉ được OpenVPN kiểm tra tại thời điểm **kết nối mới** hoặc **TLS renegotiation** (mặc định mỗi 3600 giây). Nếu kẻ gian đang giữ sẵn một phiên VPN kết nối trước khi bị thu hồi, chỉ cập nhật `crl.pem` thôi thì chúng vẫn dùng tiếp phiên đó được thêm tối đa gần 1 giờ!
+- **Giải pháp trong đồ án**: Bật **OpenVPN Management Interface (`127.0.0.1:7505`)** chỉ lắng nghe nội bộ (`localhost`). Khi Admin bấm **"Thu hồi & Ngắt (Revoke & Kick)"** trên Web Portal, hệ thống thực hiện đồng thời 2 bước:
+  1. Thu hồi chứng chỉ ở Easy-RSA và cập nhật `crl.pem` (chặn mọi kết nối mới).
+  2. Gửi lệnh `kill <cn>` vào Management Socket để **cắt đứt ngay lập tức phiên đang hoạt động**.
+
+### 5.3. Bảo mật lập trình Web & Chống tấn công trên Admin/Intranet Portal
+- **Mật khẩu**: Băm bằng **PBKDF2-HMAC-SHA256** (200.000 vòng lặp + Salt ngẫu nhiên 16-byte) và so sánh an toàn bằng `hmac.compare_digest` (chống Timing Attack).
+- **Session & CSRF**: Cookie `HttpOnly; SameSite=Lax` (kèm `Secure` trên HTTPS); mọi thao tác thay đổi trạng thái (`POST`) đều kiểm tra **CSRF Token** riêng cho từng phiên.
+- **Chống Command Injection**: Tên định danh `cn` khi gọi `easyrsa` được kiểm tra chặt bằng Regex `^[a-zA-Z0-9][a-zA-Z0-9._-]{1,31}$` và gọi `subprocess.run([...], shell=False)` tuyệt đối không nối chuỗi shell.
+- **Chống SQL Injection & XSS**: Mọi truy vấn SQLite đều dùng Parameterized Query (`?`) và toàn bộ dữ liệu hiển thị lên HTML đều được thoát ký tự bằng `html.escape()`.
+
+### 5.4. Câu hỏi vấn đáp bổ sung cho mô hình Công ty vừa (#16 – #18)
+16. **Hỏi: Tại sao khi thu hồi chứng chỉ trên CRL rồi, em vẫn phải kết nối vào OpenVPN Management Interface (`127.0.0.1:7505`) để gửi lệnh `kill`?**
+    - *Đáp*: Vì `crl-verify` chỉ kiểm tra khi client bắt tay TLS mới hoặc renegotiate. Gửi lệnh `kill <cn>` qua Management Interface giúp **chấm dứt tức thời** phiên đang sống của thiết bị bị mất, bịt kín khoảng hở thời gian trước khi renegotiate.
+17. **Hỏi: Cổng `7505` (OpenVPN Management) có nguy hiểm nếu lộ ra ngoài không? Em bảo vệ nó thế nào?**
+    - *Đáp*: Rất nguy hiểm nếu lộ vì ai kết nối vào cũng có thể ngắt phiên người dùng. Em cấu hình `management 127.0.0.1 7505` để **chỉ bind trên loopback `localhost`**, không thể truy cập từ mạng ngoài hay từ VPN client, chỉ có `admin_server.py` chạy cục bộ trên Gateway mới gọi được.
+18. **Hỏi: Nếu người dùng nhập `cn` chứa ký tự độc hại như `client3; rm -rf /` vào form cấp chứng chỉ trên Admin Web thì hệ thống xử lý thế nào?**
+    - *Đáp*: Sẽ bị chặn ngay ở tầng kiểm tra đầu vào bằng Regex `^[a-zA-Z0-9][a-zA-Z0-9._-]{1,31}$` (trả lỗi 400/thông báo từ chối). Ngoài ra backend gọi `subprocess.run` dưới dạng danh sách tham số (`shell=False`), nên không bao giờ xảy ra Command Injection.

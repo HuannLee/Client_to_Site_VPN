@@ -1,0 +1,67 @@
+================================================================================
+  TECHCORP ENTERPRISE CLIENT-TO-SITE VPN — KỊCH BẢN DEMO 5 CẢNH (1 TRANG)
+================================================================================
+
+[THÔNG TIN ĐĂNG NHẬP]
+1. VPN Admin Portal (IT Admin - Quản trị PKI/Firewall):
+   URL: https://192.168.56.101:8443   (Chọn Advanced -> Proceed nếu trình duyệt hỏi)
+   User: admin   |   Pass: TechCorp@2026
+
+2. TechCorp Intranet (Nhân viên - CHỈ VÀO ĐƯỢC KHI BẬT VPN):
+   URL: http://10.10.20.10:8080
+   User: nhanvien@techcorp.vn   |   Pass: SecretVPN2026!
+
+--------------------------------------------------------------------------------
+CẢNH 1: BEFORE VPN — Chứng minh mạng nội bộ bị cô lập hoàn toàn
+--------------------------------------------------------------------------------
+- Đảm bảo OpenVPN GUI đang ngắt (Disconnected).
+- Chạy trên PowerShell Windows:
+  cd C:\DontTouchMe\Year_4_HK1\CyberSecurity\VPN
+  powershell -ExecutionPolicy Bypass -File .\windows\demo_check.ps1
+-> Báo ĐỎ hết (không có IP 10.8.0.x, không Ping/HTTP được tới 10.10.20.10:8080).
+
+--------------------------------------------------------------------------------
+CẢNH 2: ADMIN PORTAL — Cấp chứng chỉ VPN cho nhân viên mới (Thực tế!)
+--------------------------------------------------------------------------------
+- Mở trình duyệt vào https://192.168.56.101:8443 -> đăng nhập admin / TechCorp@2026.
+- Vào tab "Cấp & Thu hồi Chứng chỉ" -> Tạo nhanh nhân viên mới (vd: "minh.le" /
+  "Lê Hoàng Minh" / "minh.le@techcorp.vn") -> bấm "Sinh chứng chỉ & Tạo .ovpn".
+- Có thể bấm "Tải .ovpn" trực tiếp từ Web về Windows hoặc dùng sẵn client1.ovpn!
+
+--------------------------------------------------------------------------------
+CẢNH 3: AFTER VPN — Kết nối VPN & Sử dụng Intranet Công ty
+--------------------------------------------------------------------------------
+- Chuột phải OpenVPN GUI -> client1 (hoặc minh.le) -> Connect (chờ xanh lá).
+- Chạy lại demo_check.ps1 -> Báo XANH hết (nhận IP 10.8.0.2, lấy được API).
+- Mở http://10.10.20.10:8080 -> Đăng nhập: nhanvien@techcorp.vn / SecretVPN2026!
+- Chỉ cho thầy xem:
+  + Banner xanh: "Kết nối an toàn qua Encrypted OpenVPN Tunnel (10.8.0.2)"
+  + Kho Tài liệu Mật -> Xem & tải file Báo cáo Tài chính
+  + Danh bạ Nhân viên (tìm kiếm)
+  + Nhật ký Truy cập -> Ghi rõ Client IP 10.8.0.2 (Không NAT!)
+
+--------------------------------------------------------------------------------
+CẢNH 4: CHỨNG MINH MÃ HÓA (WAN vs tun0) TRÊN ĐĂNG NHẬP THẬT
+--------------------------------------------------------------------------------
+- Trên SSH Ubuntu (ssh vpnadmin@192.168.56.101):
+  sudo bash ~/vpn-lab/scripts/04_verify_and_capture.sh capture-wan
+  -> Trên Chrome http://10.10.20.10:8080 bấm "Thoát" rồi đăng nhập lại!
+  sudo bash ~/vpn-lab/scripts/04_verify_and_capture.sh capture-tun
+  -> Trên Chrome bấm "Thoát" rồi đăng nhập lại thêm 1 lần nữa!
+- Chạy 2 dòng chốt hạ đối chiếu:
+  strings /tmp/wan_encrypted.pcap | grep -i "SecretVPN\|TechCorp" || echo "[WAN] KHONG DOC DUOC -> Da ma hoa 100%!"
+  strings /tmp/tun_decrypted.pcap | grep -i "SecretVPN\|TechCorp" | head -n 5
+
+--------------------------------------------------------------------------------
+CẢNH 5: BÁO MẤT LAPTOP -> THU HỒI CHỨNG CHỈ & NGẮT PHIÊN TỨC THỜI (CRL + KICK)
+--------------------------------------------------------------------------------
+- Bật OpenVPN GUI kết nối bằng client2 (xanh lá) -> Mở http://10.10.20.10:8080.
+- Vào mục "Yêu cầu IT & Sự cố" -> Bấm nút "Mẫu nhanh: Báo mất laptop (client2)" -> Gửi.
+- Chuyển sang VPN Admin Portal (https://192.168.56.101:8443):
+  + Tab Tổng quan: Thấy client2 đang ONLINE.
+  + Tab Cấp & Thu hồi Chứng chỉ -> Bấm "Thu hồi & Ngắt" ngay dòng client2!
+- Kết quả tức thì:
+  + Phiên client2 trên Windows bị ngắt ngay lập tức (nhờ Management Socket kill)
+    và kết nối lại thất bại (CRL chặn).
+  + Bật lại client1 -> Vẫn vào bình thường!
+================================================================================

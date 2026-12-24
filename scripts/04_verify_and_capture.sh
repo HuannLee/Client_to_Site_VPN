@@ -43,16 +43,18 @@ case "${CMD}" in
     ;;
   capture-wan)
     WAN_IF="$(detect_wan_if)"
+    rm -f /tmp/wan_encrypted.pcap
     echo "[INFO] Dang bat 15 goi tin UDP/1194 tren giao dien WAN '${WAN_IF}' (Ciphertext)..."
-    echo "[INFO] Hay mo trinh duyet tren Windows truy cap http://10.10.20.10:8080 hoac gui form!"
-    tcpdump -i "${WAN_IF}" -n udp port 1194 -X -c 15 -w /tmp/wan_encrypted.pcap || true
+    echo "[INFO] Hay mo trinh duyet tren Windows dang nhap http://10.10.20.10:8080/login hoac duyet web noi bo!"
+    tcpdump -Z root -i "${WAN_IF}" -n udp port 1194 -X -c 15 -w /tmp/wan_encrypted.pcap || true
     echo "[INFO] Xem nhanh noi dung da bat (chi toan du lieu ma hoa):"
     tcpdump -r /tmp/wan_encrypted.pcap -X -c 5
     ;;
   capture-tun)
+    rm -f /tmp/tun_decrypted.pcap
     echo "[INFO] Dang bat 20 goi tin ben trong duong ham 'tun0' toi 10.10.20.10 (Plaintext sau giai ma)..."
-    echo "[INFO] Hay mo trinh duyet tren Windows gui form /login-test ngay bay gio!"
-    tcpdump -i tun0 -n -A host 10.10.20.10 -c 20 -w /tmp/tun_decrypted.pcap || true
+    echo "[INFO] Hay mo trinh duyet tren Windows dang nhap http://10.10.20.10:8080/login ngay bay gio!"
+    tcpdump -Z root -i tun0 -n -A host 10.10.20.10 -c 20 -w /tmp/tun_decrypted.pcap || true
     echo "[INFO] Xem nhanh noi dung da giai ma tren tun0:"
     tcpdump -r /tmp/tun_decrypted.pcap -A -c 10
     ;;

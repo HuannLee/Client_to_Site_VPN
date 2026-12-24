@@ -118,7 +118,8 @@ group nogroup
 persist-key
 persist-tun
 
-# Ghi log phuc vu giam sat & demo
+# Ghi log & Management Interface phuc vu Admin Portal
+management 127.0.0.1 7505
 status /var/log/openvpn/openvpn-status.log 5
 log-append /var/log/openvpn/openvpn.log
 verb 3
