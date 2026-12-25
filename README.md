@@ -53,9 +53,9 @@ Nếu bạn đã dựng xong `01_setup_internal_site.sh` và `02_setup_openvpn_p
 
 ---
 
-## 3. Hướng dẫn Demo nhanh
+## 3. tài liệu ôn vấn đáp
 
-Xem kịch bản Demo 5 cảnh gói gọn trong 1 trang tại [DEMO_CHEATSHEET.txt](DEMO_CHEATSHEET.txt) và tài liệu ôn vấn đáp chuyên sâu tại [docs/GIAI_THICH_KY_THUAT_VA_VAN_DAP.md](docs/GIAI_THICH_KY_THUAT_VA_VAN_DAP.md).
+ tài liệu ôn vấn đáp chuyên sâu tại [docs/GIAI_THICH_KY_THUAT_VA_VAN_DAP.md](docs/GIAI_THICH_KY_THUAT_VA_VAN_DAP.md).
 
 ---
 
